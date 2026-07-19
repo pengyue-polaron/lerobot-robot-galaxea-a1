@@ -46,6 +46,20 @@ the robot contract is radians. Use `make_galaxea_a1_processors()` through LeRobo
 programmatic `teleoperate`/`record` APIs until upstream supports third-party pair
 processor resolution.
 
+## Recording boundary
+
+This Robot is deliberately a control adapter: its observation contains the six measured
+joints and normalized gripper required by the verified Teleop processor. It does not make
+joint control depend on EEF tracking, and it does not reopen cameras owned by another
+process. Consequently, a generic `lerobot-record` invocation is not the canonical Galaxea
+dataset recorder.
+
+The `galaxea-a1-runtime` collection workflow composes this control path with read-only EEF
+feedback and the sole-owner Camera Bridge, then writes the standard LeRobotDataset v3
+feature contract. This split keeps the pip plugin useful with any conforming backend while
+leaving robot-specific synchronization, provenance, atomic episode commit, and safety
+lifecycle in the Runtime composition root.
+
 ## Canonical action contract
 
 ```text
