@@ -60,9 +60,12 @@ by explicit sign/scale/bias vectors, and bounded by explicit tracked joint limit
 ## Development
 
 ```bash
-uv sync --dev
-uv run pytest
-uv run ruff check .
+uv venv --python 3.12
+uv pip install \
+  "embodied-ops @ git+https://github.com/pengyue-polaron/embodied-ops.git@v0.1.0"
+uv pip install -e . pytest ruff build
+uv run --no-project pytest
+uv run --no-project ruff check .
 uv build
 ```
 

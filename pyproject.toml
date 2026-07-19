@@ -1,6 +1,6 @@
 [project]
 name = "lerobot_robot_galaxea_a1"
-version = "0.1.0"
+version = "0.1.1"
 description = "LeRobot Robot plugin for the Galaxea A1 runtime"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
@@ -38,9 +38,6 @@ dev = [
     "pytest>=9.0",
     "ruff>=0.14",
 ]
-
-[tool.uv.sources]
-embodied-ops = { git = "https://github.com/pengyue-polaron/embodied-ops.git", tag = "v0.1.0" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
