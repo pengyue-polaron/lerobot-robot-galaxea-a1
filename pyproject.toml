@@ -1,0 +1,50 @@
+[project]
+name = "lerobot_robot_galaxea_a1"
+version = "0.1.0"
+description = "LeRobot Robot plugin for the Galaxea A1 runtime"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = "Apache-2.0"
+authors = [{ name = "PengYue" }]
+keywords = ["lerobot", "galaxea", "a1", "robotics"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "embodied-ops>=0.1,<0.2",
+    "lerobot>=0.6.0,<0.7",
+]
+
+[project.urls]
+Homepage = "https://github.com/pengyue-polaron/lerobot-robot-galaxea-a1"
+Repository = "https://github.com/pengyue-polaron/lerobot-robot-galaxea-a1"
+Issues = "https://github.com/pengyue-polaron/lerobot-robot-galaxea-a1/issues"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["lerobot_robot_galaxea_a1*"]
+
+[dependency-groups]
+dev = [
+    "build>=1.2",
+    "pytest>=9.0",
+    "ruff>=0.14",
+]
+
+[tool.uv.sources]
+embodied-ops = { git = "https://github.com/pengyue-polaron/embodied-ops.git", tag = "v0.1.0" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
