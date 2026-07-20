@@ -9,6 +9,10 @@
   <a href="LICENSE"><img alt="Apache-2.0 License" src="https://img.shields.io/badge/License-Apache--2.0-blue.svg"></a>
 </p>
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/pengyue-polaron/galaxea-a1-runtime/main/assets/images/a1-d405-wrist-camera.png" width="480" alt="Galaxea A1 follower with a RealSense D405 wrist camera">
+</p>
+
 This package registers the LeRobot Robot type `galaxea_a1`. It is a thin
 client of an [embodied-ops](https://github.com/pengyue-polaron/embodied-ops)
 service over a Unix socket; ROS, vendor drivers, cameras, process supervision,
