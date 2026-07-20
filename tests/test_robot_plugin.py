@@ -96,7 +96,8 @@ def test_plugin_is_registered_and_has_no_construction_motion(fake_runtime) -> No
 def test_robot_validates_actions_and_disconnects_without_motion(fake_runtime) -> None:
     endpoint, devices = fake_runtime
     robot = GalaxeaA1(GalaxeaA1Config(id="test", endpoint=endpoint))
-    robot.connect(calibrate=False)
+    robot.connect()
+    robot.calibrate()
 
     observation = robot.get_observation()
     action = dict(observation)

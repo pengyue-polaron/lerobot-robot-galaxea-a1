@@ -5,11 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 from embodied_ops import (
-    CalibratableDevice,
-    CommandDevice,
+    Capability,
     FeatureKind,
-    ObservableDevice,
-    validate_feature_values,
 )
 from embodied_ops.rpc import RemoteDevice, SessionMode
 from lerobot.robots.robot import Robot
@@ -54,17 +51,15 @@ class GalaxeaA1(Robot):
     @check_if_already_connected
     def connect(self, calibrate: bool = True) -> None:
         self._device.connect()
-        if calibrate and isinstance(self._device, CalibratableDevice) and not self.is_calibrated:
-            self._device.calibrate()
+        if calibrate and not self.is_calibrated:
+            self.calibrate()
 
     @property
     def is_calibrated(self) -> bool:
-        if isinstance(self._device, CalibratableDevice):
-            return self._device.is_calibrated
-        return True
+        return self._device.is_calibrated
 
     def calibrate(self) -> None:
-        if isinstance(self._device, CalibratableDevice):
+        if Capability.CALIBRATE in self._device.manifest.capabilities:
             self._device.calibrate()
 
     def configure(self) -> None:
@@ -72,31 +67,11 @@ class GalaxeaA1(Robot):
 
     @check_if_not_connected
     def get_observation(self) -> RobotObservation:
-        if not isinstance(self._device, ObservableDevice):
-            raise TypeError(f"runtime at {self.config.endpoint!r} is not observable")
-        observation = self._device.observe()
-        return dict(
-            validate_feature_values(
-                observation,
-                self._device.manifest.observation_features,
-            )
-        )
+        return dict(self._device.observe())
 
     @check_if_not_connected
     def send_action(self, action: RobotAction) -> RobotAction:
-        if not isinstance(self._device, CommandDevice):
-            raise TypeError(f"runtime at {self.config.endpoint!r} does not accept commands")
-        requested = validate_feature_values(
-            action,
-            self._device.manifest.action_features,
-        )
-        sent = self._device.command(requested)
-        return dict(
-            validate_feature_values(
-                sent,
-                self._device.manifest.action_features,
-            )
-        )
+        return dict(self._device.command(action))
 
     @check_if_not_connected
     def disconnect(self) -> None:
