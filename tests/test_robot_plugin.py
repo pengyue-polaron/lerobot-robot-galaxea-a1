@@ -16,6 +16,8 @@ from lerobot.robots.config import RobotConfig
 from lerobot.robots.utils import make_robot_from_config
 
 from lerobot_robot_galaxea_a1 import (
+    DEFAULT_GRIPPER_INPUT_KEY,
+    DEFAULT_LEADER_JOINT_KEYS,
     GalaxeaA1,
     GalaxeaA1Config,
     GalaxeaA1TeleopMapping,
@@ -109,6 +111,8 @@ def test_robot_validates_actions_and_disconnects_without_motion(fake_runtime) ->
 
 
 def test_relative_anchor_processor_preserves_verified_a1_mapping() -> None:
+    assert DEFAULT_LEADER_JOINT_KEYS == tuple(f"joint{i}.pos" for i in range(6))
+    assert DEFAULT_GRIPPER_INPUT_KEY == "gripper.pos"
     mapping = GalaxeaA1TeleopMapping(
         sign=(-1.0, 1.0, 1.0, -1.0, 1.0, -1.0),
         scale=(1.0,) * 6,

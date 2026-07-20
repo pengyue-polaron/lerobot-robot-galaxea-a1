@@ -7,6 +7,8 @@
 - Remove all A1 Runtime and System config knowledge from the plugin.
 - Use exclusive fail-closed command leases while preserving the canonical A1 feature
   and processor contracts.
+- Export the processor-owned leader and gripper input keys for composition roots that
+  validate pair-specific reset actions.
 
 ## 0.1.1
 
