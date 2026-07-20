@@ -21,15 +21,10 @@ That runtime retains exclusive ownership of ROS, the staged joint tracker, the l
 fail-closed relay, cameras, System config, and process lifecycle. This package never
 imports `galaxea_a1_runtime`.
 
-## Install from GitHub
-
-Until the packages are published on PyPI, install the tagged SDK first:
+## Install
 
 ```bash
-python -m pip install \
-  "embodied-ops[grpc] @ git+https://github.com/pengyue-polaron/embodied-ops.git@v0.2.0"
-python -m pip install \
-  "lerobot_robot_galaxea_a1 @ git+https://github.com/pengyue-polaron/lerobot-robot-galaxea-a1.git"
+python -m pip install lerobot_robot_galaxea_a1
 ```
 
 LeRobot discovers the package from its exact `lerobot_robot_` distribution prefix:
@@ -76,8 +71,6 @@ by explicit sign/scale/bias vectors, and bounded by explicit tracked joint limit
 
 ```bash
 uv venv --python 3.12
-uv pip install \
-  "embodied-ops[grpc] @ git+https://github.com/pengyue-polaron/embodied-ops.git@v0.2.0"
 uv pip install -e . pytest ruff build
 uv run --no-project pytest
 uv run --no-project ruff check .
