@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: pengyue-polaron/embodied-ops
-          ref: ab2d21f73e3336d1d98bf87460a164d3e119bf85
+          ref: cf9412687fcdd2024d1972d51acc78890275b581
           path: .deps/embodied-ops
       - uses: actions/setup-python@v5
         with:
