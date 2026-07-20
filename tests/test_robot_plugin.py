@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Mapping
+from typing import Iterator, Mapping
 
 import pytest
 from embodied_ops import (
@@ -10,12 +10,14 @@ from embodied_ops import (
     FeatureSpec,
     HealthReport,
     HealthStatus,
-    default_registry,
 )
+from embodied_ops.rpc import DeviceRpcServer
 from lerobot.robots.config import RobotConfig
 from lerobot.robots.utils import make_robot_from_config
 
 from lerobot_robot_galaxea_a1 import (
+    DEFAULT_GRIPPER_INPUT_KEY,
+    DEFAULT_LEADER_JOINT_KEYS,
     GalaxeaA1,
     GalaxeaA1Config,
     GalaxeaA1TeleopMapping,
@@ -29,7 +31,7 @@ ACTION_FEATURES = tuple(
 
 
 @dataclass
-class FakeA1Backend:
+class FakeA1RuntimeDevice:
     connected: bool = False
     disconnect_count: int = 0
     command_count: int = 0
@@ -66,36 +68,36 @@ class FakeA1Backend:
 
 
 @pytest.fixture
-def fake_backend() -> list[FakeA1Backend]:
-    devices: list[FakeA1Backend] = []
-
-    def factory(_config: Mapping[str, object]) -> FakeA1Backend:
-        device = FakeA1Backend()
-        devices.append(device)
-        return device
-
-    default_registry.register("test_galaxea_a1", factory)
+def fake_runtime(tmp_path) -> Iterator[tuple[str, list[FakeA1RuntimeDevice]]]:
+    devices: list[FakeA1RuntimeDevice] = []
+    endpoint = f"unix://{tmp_path / 'a1.sock'}"
+    device = FakeA1RuntimeDevice()
+    devices.append(device)
+    server = DeviceRpcServer(device, endpoint=endpoint, lease_timeout_s=1.0)
+    server.start()
     try:
-        yield devices
+        yield endpoint, devices
     finally:
-        default_registry.unregister("test_galaxea_a1")
+        server.stop()
 
 
-def test_plugin_is_registered_and_has_no_construction_motion(fake_backend) -> None:
+def test_plugin_is_registered_and_has_no_construction_motion(fake_runtime) -> None:
+    endpoint, devices = fake_runtime
     assert "galaxea_a1" in RobotConfig.get_known_choices()
-    robot = make_robot_from_config(
-        GalaxeaA1Config(id="test", backend="test_galaxea_a1")
-    )
+    robot = make_robot_from_config(GalaxeaA1Config(id="test", endpoint=endpoint))
 
     assert isinstance(robot, GalaxeaA1)
     assert robot.is_connected is False
-    assert fake_backend[0].command_count == 0
+    assert devices[0].command_count == 0
+    assert devices[0].connected is False
     assert robot.action_features == {name: float for name in (*JOINT_KEYS, "gripper_normalized")}
 
 
-def test_robot_validates_actions_and_disconnects_without_motion(fake_backend) -> None:
-    robot = GalaxeaA1(GalaxeaA1Config(id="test", backend="test_galaxea_a1"))
-    robot.connect(calibrate=False)
+def test_robot_validates_actions_and_disconnects_without_motion(fake_runtime) -> None:
+    endpoint, devices = fake_runtime
+    robot = GalaxeaA1(GalaxeaA1Config(id="test", endpoint=endpoint))
+    robot.connect()
+    robot.calibrate()
 
     observation = robot.get_observation()
     action = dict(observation)
@@ -105,11 +107,13 @@ def test_robot_validates_actions_and_disconnects_without_motion(fake_backend) ->
         robot.send_action({**action, "joint_1_rad": float("nan")})
 
     robot.disconnect()
-    assert fake_backend[0].disconnect_count == 1
-    assert fake_backend[0].command_count == 1
+    assert devices[0].disconnect_count == 1
+    assert devices[0].command_count == 1
 
 
 def test_relative_anchor_processor_preserves_verified_a1_mapping() -> None:
+    assert DEFAULT_LEADER_JOINT_KEYS == tuple(f"joint{i}.pos" for i in range(6))
+    assert DEFAULT_GRIPPER_INPUT_KEY == "gripper.pos"
     mapping = GalaxeaA1TeleopMapping(
         sign=(-1.0, 1.0, 1.0, -1.0, 1.0, -1.0),
         scale=(1.0,) * 6,

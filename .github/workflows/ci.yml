@@ -15,15 +15,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: pengyue-polaron/embodied-ops
-          ref: v0.1.0
+          ref: cf9412687fcdd2024d1972d51acc78890275b581
           path: .deps/embodied-ops
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: python -m pip install --upgrade pip
-      - run: python -m pip install .deps/embodied-ops
+      - run: python -m pip install ".deps/embodied-ops[grpc]"
       - run: python -m pip install -e . pytest ruff build
       - run: python -m pytest
       - run: ruff check .
+      - run: ruff format --check .
       - run: python -m build
       - run: python -c "from lerobot.robots.config import RobotConfig; import lerobot_robot_galaxea_a1; assert 'galaxea_a1' in RobotConfig.get_known_choices()"
