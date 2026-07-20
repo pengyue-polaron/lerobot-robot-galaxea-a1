@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- Publish the standalone package with the embodied-ops v0.2 Runtime boundary.
+- Document the supported PyPI installation and LeRobot composition path.
+
 ## 0.2.0
 
 - Replace in-process backend discovery with a versioned embodied-ops gRPC client over
