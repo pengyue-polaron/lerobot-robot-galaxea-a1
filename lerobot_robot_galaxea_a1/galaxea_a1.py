@@ -9,9 +9,9 @@ from embodied_ops import (
     CommandDevice,
     FeatureKind,
     ObservableDevice,
-    create_device,
     validate_feature_values,
 )
+from embodied_ops.rpc import RemoteDevice, SessionMode
 from lerobot.robots.robot import Robot
 from lerobot.types import RobotAction, RobotObservation
 from lerobot.utils.decorators import check_if_already_connected, check_if_not_connected
@@ -20,7 +20,7 @@ from .config_galaxea_a1 import GalaxeaA1Config
 
 
 class GalaxeaA1(Robot):
-    """A framework adapter; all hardware ownership remains in the runtime backend."""
+    """A framework adapter; all hardware ownership remains in the runtime service."""
 
     config_class = GalaxeaA1Config
     name = "galaxea_a1"
@@ -28,12 +28,12 @@ class GalaxeaA1(Robot):
     def __init__(self, config: GalaxeaA1Config):
         super().__init__(config)
         self.config = config
-        self._device = create_device(
-            config.backend,
-            {
-                "system_config": str(config.system_config),
-                "connect_timeout_s": config.connect_timeout_s,
-            },
+        self._device = RemoteDevice(
+            endpoint=config.endpoint,
+            mode=SessionMode.COMMAND,
+            client_name="lerobot-galaxea-a1",
+            connect_timeout_s=config.connect_timeout_s,
+            rpc_timeout_s=config.rpc_timeout_s,
         )
         # LeRobot's recorder checks this attribute to size camera writers. A1 camera
         # ownership remains with the runtime and is intentionally not duplicated here.
@@ -73,7 +73,7 @@ class GalaxeaA1(Robot):
     @check_if_not_connected
     def get_observation(self) -> RobotObservation:
         if not isinstance(self._device, ObservableDevice):
-            raise TypeError(f"backend {self.config.backend!r} is not observable")
+            raise TypeError(f"runtime at {self.config.endpoint!r} is not observable")
         observation = self._device.observe()
         return dict(
             validate_feature_values(
@@ -85,7 +85,7 @@ class GalaxeaA1(Robot):
     @check_if_not_connected
     def send_action(self, action: RobotAction) -> RobotAction:
         if not isinstance(self._device, CommandDevice):
-            raise TypeError(f"backend {self.config.backend!r} does not accept commands")
+            raise TypeError(f"runtime at {self.config.endpoint!r} does not accept commands")
         requested = validate_feature_values(
             action,
             self._device.manifest.action_features,
