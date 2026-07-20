@@ -5,11 +5,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/pengyue-polaron/lerobot-robot-galaxea-a1/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/pengyue-polaron/lerobot-robot-galaxea-a1/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="https://pypi.org/project/lerobot-robot-galaxea-a1/"><img alt="PyPI" src="https://img.shields.io/pypi/v/lerobot-robot-galaxea-a1"></a>
-  <a href="https://pypi.org/project/lerobot-robot-galaxea-a1/"><img alt="Python" src="https://img.shields.io/pypi/pyversions/lerobot-robot-galaxea-a1"></a>
   <a href="https://huggingface.co/docs/lerobot/v0.6.0/en/integrate_hardware"><img alt="LeRobot 0.6" src="https://img.shields.io/badge/LeRobot-0.6-FFD21E"></a>
-  <a href="LICENSE"><img alt="License" src="https://img.shields.io/pypi/l/lerobot-robot-galaxea-a1"></a>
+  <a href="LICENSE"><img alt="Apache-2.0 License" src="https://img.shields.io/badge/License-Apache--2.0-blue.svg"></a>
 </p>
 
 This package registers the LeRobot Robot type `galaxea_a1`. It is a thin
@@ -90,6 +87,3 @@ uv run --no-project ruff check .
 uv run --no-project ruff format --check .
 uv build
 ```
-
-CI uses a fake Runtime service on a temporary Unix socket. It does not import
-ROS or access hardware.
