@@ -13,6 +13,7 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Typing :: Typed",
 ]
 dependencies = [
     "embodied-ops[grpc]>=0.2,<0.3",
@@ -31,6 +32,9 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["lerobot_robot_galaxea_a1*"]
+
+[tool.setuptools.package-data]
+lerobot_robot_galaxea_a1 = ["py.typed"]
 
 [dependency-groups]
 dev = [

@@ -64,7 +64,9 @@ class GalaxeaA1TeleopMapping:
         )
         if not all(math.isfinite(float(value)) for values in numeric_groups for value in values):
             raise ValueError("teleop mapping values must be finite")
-        if any(lo > hi for lo, hi in zip(self.lower_limits_rad, self.upper_limits_rad, strict=True)):
+        if any(
+            lo > hi for lo, hi in zip(self.lower_limits_rad, self.upper_limits_rad, strict=True)
+        ):
             raise ValueError("teleop mapping contains inverted joint limits")
         if not math.isfinite(self.gripper_source_min) or not math.isfinite(self.gripper_source_max):
             raise ValueError("gripper source range must be finite")
@@ -133,7 +135,10 @@ class GalaxeaA1RelativeAnchorProcessorStep(RobotActionProcessorStep):
             for index in range(len(self.mapping.a1_joint_keys))
         )
         target = tuple(
-            min(self.mapping.upper_limits_rad[index], max(self.mapping.lower_limits_rad[index], value))
+            min(
+                self.mapping.upper_limits_rad[index],
+                max(self.mapping.lower_limits_rad[index], value),
+            )
             for index, value in enumerate(target)
         )
         gripper = _normalize_gripper(float(action[self.mapping.gripper_input_key]), self.mapping)

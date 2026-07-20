@@ -11,10 +11,10 @@ from .processor import (
 )
 
 __all__ = [
-    "GalaxeaA1",
-    "GalaxeaA1Config",
     "DEFAULT_GRIPPER_INPUT_KEY",
     "DEFAULT_LEADER_JOINT_KEYS",
+    "GalaxeaA1",
+    "GalaxeaA1Config",
     "GalaxeaA1RelativeAnchorProcessorStep",
     "GalaxeaA1TeleopMapping",
     "make_galaxea_a1_processors",

@@ -81,6 +81,7 @@ uv pip install \
 uv pip install -e . pytest ruff build
 uv run --no-project pytest
 uv run --no-project ruff check .
+uv run --no-project ruff format --check .
 uv build
 ```
 
