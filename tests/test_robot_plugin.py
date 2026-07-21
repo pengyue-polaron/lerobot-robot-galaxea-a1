@@ -48,6 +48,7 @@ class FakeA1RuntimeDevice:
     command_lease_active: bool = False
     fail_command: bool = False
     fail_command_release: bool = False
+    command_delay_s: float = 0.0
     manifest_override: RuntimeManifest | None = None
 
     @property
@@ -86,6 +87,8 @@ class FakeA1RuntimeDevice:
 
     def command(self, action: Mapping[str, object]) -> Mapping[str, object]:
         self.command_count += 1
+        if self.command_delay_s:
+            time.sleep(self.command_delay_s)
         if self.fail_command:
             raise RuntimeError("injected command failure")
         return dict(action)
@@ -173,6 +176,38 @@ def test_robot_validates_actions_and_disconnects_without_motion(fake_runtime) ->
     robot.disconnect()
     assert devices[0].disconnect_count == 1
     assert devices[0].command_count == 1
+
+
+def test_first_command_uses_startup_timeout_then_restores_strict_rpc_timeout(
+    tmp_path,
+) -> None:
+    endpoint = f"unix://{tmp_path / 'slow-first-command.sock'}"
+    device = FakeA1RuntimeDevice(command_delay_s=0.06)
+    server = A1RuntimeServer(
+        device,
+        endpoint=endpoint,
+        lease_timeout_s=0.05,
+        command_timeout_s=0.05,
+    )
+    server.start()
+    client = A1RuntimeClient(
+        endpoint=endpoint,
+        connect_timeout_s=0.2,
+        rpc_timeout_s=0.02,
+    )
+    try:
+        client.connect()
+        action = device.observe()
+        assert client.command(action) == action
+        assert client.health().status is HealthStatus.HEALTHY
+
+        with pytest.raises(RuntimeRpcError, match="DEADLINE_EXCEEDED"):
+            client.command(action)
+
+        time.sleep(0.1)
+    finally:
+        client.disconnect()
+        server.stop()
 
 
 def test_runtime_command_lease_is_exclusive_and_idle_owner_expires(tmp_path) -> None:

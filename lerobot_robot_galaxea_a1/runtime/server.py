@@ -165,9 +165,11 @@ class _A1RuntimeService(a1_runtime_pb2_grpc.A1RuntimeServiceServicer):
                 except Exception:
                     self._close_command_session_locked()
                     raise
+                completed_at = self._monotonic()
                 session.last_command_sequence = request.sequence
                 session.last_command_timestamp_ns = request.sent_monotonic_ns
-                session.last_command = self._monotonic()
+                session.last_seen = completed_at
+                session.last_command = completed_at
                 return response
         except (RuntimeContractError, RuntimeLifecycleError) as exc:
             context.abort(grpc.StatusCode.FAILED_PRECONDITION, str(exc))

@@ -130,7 +130,12 @@ class A1RuntimeClient:
         self._fatal_error = None
         self._next_command_sequence = 1
         self._last_command_timestamp_ns = 0
-        self._start_heartbeat(response.lease_timeout_ms / 1000)
+        # Command RPCs refresh their own session, while the server's shorter
+        # command-inactivity deadline closes an idle command owner before its
+        # session lease. A concurrent heartbeat would only contend with the
+        # first command while it stages and activates the current-joint hold.
+        if self.mode is SessionMode.OBSERVE:
+            self._start_heartbeat(response.lease_timeout_ms / 1000)
 
     def observe(self) -> Mapping[str, float]:
         session_id = self._require_session()
@@ -151,6 +156,7 @@ class A1RuntimeClient:
         with self._command_lock:
             timestamp_ns = max(time.monotonic_ns(), self._last_command_timestamp_ns + 1)
             sequence = self._next_command_sequence
+            timeout_s = self.connect_timeout_s if sequence == 1 else self.rpc_timeout_s
             try:
                 response = self._call(
                     lambda stub: stub.Command(
@@ -160,7 +166,7 @@ class A1RuntimeClient:
                             sent_monotonic_ns=timestamp_ns,
                             values=values_to_proto(requested, self.manifest.action_features),
                         ),
-                        timeout=self.rpc_timeout_s,
+                        timeout=timeout_s,
                     ),
                     operation="command",
                 )

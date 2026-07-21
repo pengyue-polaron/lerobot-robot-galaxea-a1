@@ -59,16 +59,19 @@ gripper_normalized           continuous 0..1
 
 `connect()` opens a Runtime session without moving the arm. `send_action()`
 validates and submits six named joint targets plus the gripper target, then
-returns the action accepted by the Runtime. `disconnect()` releases the command
-lease; it does not home the arm or open the gripper.
+returns the action accepted by the Runtime. The first action uses the connection
+timeout while the Runtime stages the current-joint hold and activates its relay;
+later control calls use the shorter RPC timeout. `disconnect()` releases the
+command lease; it does not home the arm or open the gripper.
 
 Only one command session may hold the A1 control lease. Session heartbeats keep
-the connection alive but do not extend the command-inactivity deadline; an idle
-or failed command session loses control. If command-resource cleanup fails, the
-service stops instead of admitting another owner. The endpoint directory and
-socket are restricted to the Runtime user (`0700` and `0600` respectively), and
-a pre-existing endpoint is never removed implicitly. Calibration and reset
-remain explicit Runtime workflows and are not remote Robot operations.
+read-only observers alive. Command calls refresh their own session, and the
+shorter command-inactivity deadline closes an idle command owner independently.
+If command-resource cleanup fails, the service stops instead of admitting
+another owner. The endpoint directory and socket are restricted to the Runtime
+user (`0700` and `0600` respectively), and a pre-existing endpoint is never
+removed implicitly. Calibration and reset remain explicit Runtime workflows
+and are not remote Robot operations.
 
 ## Pairing with the A1 SO-Leader
 
