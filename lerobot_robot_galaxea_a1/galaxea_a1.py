@@ -1,19 +1,15 @@
-"""LeRobot Robot adapter backed by an embodied-ops runtime."""
+"""LeRobot Robot adapter backed by the Galaxea A1 Runtime."""
 
 from __future__ import annotations
 
-from typing import Any
-
-from embodied_ops import (
-    Capability,
-    FeatureKind,
-)
-from embodied_ops.rpc import RemoteDevice, SessionMode
 from lerobot.robots.robot import Robot
 from lerobot.types import RobotAction, RobotObservation
 from lerobot.utils.decorators import check_if_already_connected, check_if_not_connected
 
 from .config_galaxea_a1 import GalaxeaA1Config
+from .runtime.client import A1RuntimeClient
+from .runtime.contracts import FeatureSpec
+from .runtime.types import SessionMode
 
 
 class GalaxeaA1(Robot):
@@ -25,7 +21,7 @@ class GalaxeaA1(Robot):
     def __init__(self, config: GalaxeaA1Config):
         super().__init__(config)
         self.config = config
-        self._device = RemoteDevice(
+        self._device = A1RuntimeClient(
             endpoint=config.endpoint,
             mode=SessionMode.COMMAND,
             client_name="lerobot-galaxea-a1",
@@ -56,11 +52,10 @@ class GalaxeaA1(Robot):
 
     @property
     def is_calibrated(self) -> bool:
-        return self._device.is_calibrated
+        return True
 
     def calibrate(self) -> None:
-        if Capability.CALIBRATE in self._device.manifest.capabilities:
-            self._device.calibrate()
+        """A1 calibration is owned by the separately supervised Runtime."""
 
     def configure(self) -> None:
         """The runtime backend owns configuration and validates it before connect."""
@@ -78,8 +73,5 @@ class GalaxeaA1(Robot):
         self._device.disconnect()
 
 
-def _lerobot_features(features: tuple[Any, ...]) -> dict[str, type | tuple[int, ...]]:
-    translated: dict[str, type | tuple[int, ...]] = {}
-    for feature in features:
-        translated[feature.name] = float if feature.kind is FeatureKind.SCALAR else feature.shape
-    return translated
+def _lerobot_features(features: tuple[FeatureSpec, ...]) -> dict[str, type]:
+    return {feature.name: float for feature in features}

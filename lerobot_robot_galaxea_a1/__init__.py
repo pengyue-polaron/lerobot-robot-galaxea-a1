@@ -1,5 +1,6 @@
 """Auto-discovered LeRobot Robot plugin for Galaxea A1."""
 
+from ._version import __version__
 from .config_galaxea_a1 import GalaxeaA1Config
 from .galaxea_a1 import GalaxeaA1
 from .processor import (
@@ -18,4 +19,5 @@ __all__ = [
     "GalaxeaA1RelativeAnchorProcessorStep",
     "GalaxeaA1TeleopMapping",
     "make_galaxea_a1_processors",
+    "__version__",
 ]

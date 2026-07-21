@@ -1,19 +1,26 @@
 from __future__ import annotations
 
+import os
+import stat
+import time
 from dataclasses import dataclass
 from typing import Iterator, Mapping
 
 import pytest
-from embodied_ops import (
-    Capability,
-    DeviceManifest,
+from lerobot.robots.config import RobotConfig
+from lerobot.robots.utils import make_robot_from_config
+
+from lerobot_robot_galaxea_a1.runtime.client import A1RuntimeClient
+from lerobot_robot_galaxea_a1.runtime.contracts import (
     FeatureSpec,
     HealthReport,
     HealthStatus,
+    RuntimeManifest,
+    RuntimeLifecycleError,
+    RuntimeRpcError,
 )
-from embodied_ops.rpc import DeviceRpcServer
-from lerobot.robots.config import RobotConfig
-from lerobot.robots.utils import make_robot_from_config
+from lerobot_robot_galaxea_a1.runtime.server import A1RuntimeServer
+from lerobot_robot_galaxea_a1.runtime.types import SessionMode
 
 from lerobot_robot_galaxea_a1 import (
     DEFAULT_GRIPPER_INPUT_KEY,
@@ -35,12 +42,15 @@ class FakeA1RuntimeDevice:
     connected: bool = False
     disconnect_count: int = 0
     command_count: int = 0
+    command_release_count: int = 0
+    command_lease_active: bool = False
+    fail_command: bool = False
+    fail_command_release: bool = False
 
     @property
-    def manifest(self) -> DeviceManifest:
-        return DeviceManifest(
-            identifier="fake-a1",
-            capabilities=(Capability.OBSERVE, Capability.COMMAND, Capability.HEALTH),
+    def manifest(self) -> RuntimeManifest:
+        return RuntimeManifest(
+            identifier="galaxea-a1",
             observation_features=ACTION_FEATURES,
             action_features=ACTION_FEATURES,
         )
@@ -58,8 +68,21 @@ class FakeA1RuntimeDevice:
     def observe(self) -> Mapping[str, object]:
         return {name: 0.0 for name in (*JOINT_KEYS, "gripper_normalized")}
 
+    def acquire_command_lease(self) -> None:
+        if self.command_lease_active:
+            raise RuntimeError("command lease is already active")
+        self.command_lease_active = True
+
+    def release_command_lease(self) -> None:
+        if self.fail_command_release:
+            raise RuntimeError("injected command release failure")
+        self.command_lease_active = False
+        self.command_release_count += 1
+
     def command(self, action: Mapping[str, object]) -> Mapping[str, object]:
         self.command_count += 1
+        if self.fail_command:
+            raise RuntimeError("injected command failure")
         return dict(action)
 
     def disconnect(self) -> None:
@@ -73,7 +96,7 @@ def fake_runtime(tmp_path) -> Iterator[tuple[str, list[FakeA1RuntimeDevice]]]:
     endpoint = f"unix://{tmp_path / 'a1.sock'}"
     device = FakeA1RuntimeDevice()
     devices.append(device)
-    server = DeviceRpcServer(device, endpoint=endpoint, lease_timeout_s=1.0)
+    server = A1RuntimeServer(device, endpoint=endpoint, lease_timeout_s=1.0)
     server.start()
     try:
         yield endpoint, devices
@@ -109,6 +132,131 @@ def test_robot_validates_actions_and_disconnects_without_motion(fake_runtime) ->
     robot.disconnect()
     assert devices[0].disconnect_count == 1
     assert devices[0].command_count == 1
+
+
+def test_runtime_command_lease_is_exclusive_and_idle_owner_expires(tmp_path) -> None:
+    endpoint = f"unix://{tmp_path / 'leased.sock'}"
+    device = FakeA1RuntimeDevice()
+    server = A1RuntimeServer(
+        device,
+        endpoint=endpoint,
+        lease_timeout_s=1.0,
+        command_timeout_s=0.15,
+    )
+    server.start()
+    owner = A1RuntimeClient(endpoint=endpoint, client_name="owner")
+    contender = A1RuntimeClient(endpoint=endpoint, client_name="contender")
+    observer = A1RuntimeClient(
+        endpoint=endpoint,
+        mode=SessionMode.OBSERVE,
+        client_name="observer",
+    )
+    try:
+        owner.connect()
+        observer.connect()
+        with pytest.raises(RuntimeRpcError, match="RESOURCE_EXHAUSTED"):
+            contender.connect()
+
+        deadline = time.monotonic() + 1.0
+        while device.command_lease_active and time.monotonic() < deadline:
+            time.sleep(0.01)
+
+        assert device.command_lease_active is False
+        assert device.is_connected is True
+        assert observer.observe()["joint_1_rad"] == 0.0
+        with pytest.raises(RuntimeRpcError, match="missing or expired"):
+            owner.command(device.observe())
+    finally:
+        contender.disconnect()
+        owner.disconnect()
+        observer.disconnect()
+        server.stop()
+
+
+def test_runtime_command_failure_releases_motion_owner(tmp_path) -> None:
+    endpoint = f"unix://{tmp_path / 'failure.sock'}"
+    device = FakeA1RuntimeDevice(fail_command=True)
+    server = A1RuntimeServer(device, endpoint=endpoint, lease_timeout_s=1.0)
+    server.start()
+    robot = GalaxeaA1(GalaxeaA1Config(id="failing-robot", endpoint=endpoint))
+    try:
+        robot.connect()
+        with pytest.raises(RuntimeRpcError, match="session was closed"):
+            robot.send_action(device.observe())
+
+        assert device.command_lease_active is False
+        assert device.is_connected is False
+        assert device.command_release_count == 1
+        assert robot.is_connected is True
+        robot.disconnect()
+        assert robot.is_connected is False
+    finally:
+        if robot.is_connected:
+            robot.disconnect()
+        server.stop()
+
+
+def test_failed_command_release_stops_server_without_accepting_a_new_owner(
+    tmp_path,
+) -> None:
+    endpoint = f"unix://{tmp_path / 'fatal-release' / 'a1.sock'}"
+    device = FakeA1RuntimeDevice(fail_command_release=True)
+    server = A1RuntimeServer(
+        device,
+        endpoint=endpoint,
+        lease_timeout_s=1.0,
+        command_timeout_s=0.05,
+    )
+    server.start()
+    owner = A1RuntimeClient(endpoint=endpoint, client_name="owner")
+    contender = A1RuntimeClient(endpoint=endpoint, client_name="contender")
+    owner.connect()
+    try:
+        with pytest.raises(RuntimeLifecycleError, match="watchdog failed"):
+            server.wait_for_termination(timeout=1.0)
+        with pytest.raises(RuntimeRpcError):
+            contender.connect()
+        assert device.command_lease_active is True
+        assert device.command_release_count == 0
+    finally:
+        try:
+            owner.disconnect()
+        except RuntimeRpcError:
+            pass
+        contender.disconnect()
+        with pytest.raises(RuntimeLifecycleError, match="watchdog failed"):
+            server.stop()
+
+
+def test_runtime_socket_is_private_even_with_a_permissive_umask(tmp_path) -> None:
+    socket_path = tmp_path / "private-runtime" / "a1.sock"
+    endpoint = f"unix://{socket_path}"
+    server = A1RuntimeServer(FakeA1RuntimeDevice(), endpoint=endpoint, lease_timeout_s=1.0)
+    previous_umask = os.umask(0o022)
+    try:
+        server.start()
+    finally:
+        os.umask(previous_umask)
+    try:
+        assert stat.S_IMODE(socket_path.parent.stat().st_mode) == 0o700
+        assert stat.S_IMODE(socket_path.stat().st_mode) == 0o600
+    finally:
+        server.stop()
+
+
+def test_runtime_refuses_a_symlink_socket_directory(tmp_path) -> None:
+    real_parent = tmp_path / "real"
+    real_parent.mkdir()
+    linked_parent = tmp_path / "linked"
+    linked_parent.symlink_to(real_parent, target_is_directory=True)
+    server = A1RuntimeServer(
+        FakeA1RuntimeDevice(),
+        endpoint=f"unix://{linked_parent / 'a1.sock'}",
+        lease_timeout_s=1.0,
+    )
+
+    with pytest.raises(RuntimeLifecycleError, match="real directory"):
+        server.start()
 
 
 def test_relative_anchor_processor_preserves_verified_a1_mapping() -> None:

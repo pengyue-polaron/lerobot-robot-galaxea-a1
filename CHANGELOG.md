@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0
+
+- Make the local Runtime transport explicitly Galaxea A1-specific.
+- Remove the generic `embodied-ops` hardware-protocol dependency.
+- Keep observation, action, health, exclusive command lease, heartbeat, sequence,
+  and command-deadman behavior inside the Robot plugin's private Runtime package.
+- Stop the service if command cleanup fails, and enforce private ownership and
+  permissions on the local Runtime socket.
+- Remove unused remote calibration and reset capabilities; A1 calibration and reset
+  remain owned by the supervised Runtime workflows.
+
 ## 0.2.0
 
 - Replace in-process backend discovery with a versioned embodied-ops gRPC client over

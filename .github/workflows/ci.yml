@@ -12,16 +12,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          repository: pengyue-polaron/embodied-ops
-          ref: cf9412687fcdd2024d1972d51acc78890275b581
-          path: .deps/embodied-ops
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: python -m pip install --upgrade pip
-      - run: python -m pip install ".deps/embodied-ops[grpc]"
       - run: python -m pip install -e . pytest ruff build
       - run: python -m pytest
       - run: ruff check .

@@ -13,10 +13,10 @@
   <img src="https://raw.githubusercontent.com/pengyue-polaron/galaxea-a1-runtime/main/assets/images/a1-d405-wrist-camera.png" width="480" alt="Galaxea A1 follower with a RealSense D405 wrist camera">
 </p>
 
-This package registers the LeRobot Robot type `galaxea_a1`. It is a thin
-client of an [embodied-ops](https://github.com/pengyue-polaron/embodied-ops)
-service over a Unix socket; ROS, vendor drivers, cameras, process supervision,
-and motor publication remain in the Runtime.
+This package registers the LeRobot Robot type `galaxea_a1`. It talks to the
+separately supervised Galaxea A1 Runtime over a local Unix socket; ROS, vendor
+drivers, cameras, process supervision, and motor publication remain in the
+Runtime. The transport is an A1 implementation detail, not a generic robot API.
 
 ## Install
 
@@ -47,7 +47,7 @@ the config and Robot does not connect to the service.
 
 ## Device contract
 
-The Runtime manifest is the source of truth for available features and limits.
+The Runtime manifest is the source of truth for control features and limits.
 The control contract is:
 
 ```text
@@ -59,6 +59,14 @@ gripper_normalized           continuous 0..1
 validates and submits six named joint targets plus the gripper target, then
 returns the action accepted by the Runtime. `disconnect()` releases the command
 lease; it does not home the arm or open the gripper.
+
+Only one command session may hold the A1 control lease. Session heartbeats keep
+the connection alive but do not extend the command-inactivity deadline; an idle
+or failed command session loses control. If command-resource cleanup fails, the
+service stops instead of admitting another owner. The endpoint directory and
+socket are restricted to the Runtime user (`0700` and `0600` respectively), and
+a pre-existing endpoint is never removed implicitly. Calibration and reset
+remain explicit Runtime workflows and are not remote Robot operations.
 
 ## Pairing with the A1 SO-Leader
 
