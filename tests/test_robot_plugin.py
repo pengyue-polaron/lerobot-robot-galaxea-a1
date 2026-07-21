@@ -12,11 +12,13 @@ from lerobot.robots.utils import make_robot_from_config
 
 from lerobot_robot_galaxea_a1.runtime.client import A1RuntimeClient
 from lerobot_robot_galaxea_a1.runtime.contracts import (
+    A1_CONTROL_FEATURE_NAMES,
     FeatureSpec,
     HealthReport,
     HealthStatus,
-    RuntimeManifest,
+    RuntimeContractError,
     RuntimeLifecycleError,
+    RuntimeManifest,
     RuntimeRpcError,
 )
 from lerobot_robot_galaxea_a1.runtime.server import A1RuntimeServer
@@ -46,9 +48,12 @@ class FakeA1RuntimeDevice:
     command_lease_active: bool = False
     fail_command: bool = False
     fail_command_release: bool = False
+    manifest_override: RuntimeManifest | None = None
 
     @property
     def manifest(self) -> RuntimeManifest:
+        if self.manifest_override is not None:
+            return self.manifest_override
         return RuntimeManifest(
             identifier="galaxea-a1",
             observation_features=ACTION_FEATURES,
@@ -114,6 +119,42 @@ def test_plugin_is_registered_and_has_no_construction_motion(fake_runtime) -> No
     assert devices[0].command_count == 0
     assert devices[0].connected is False
     assert robot.action_features == {name: float for name in (*JOINT_KEYS, "gripper_normalized")}
+
+
+def test_feature_contract_is_available_without_a_runtime(tmp_path) -> None:
+    robot = GalaxeaA1(
+        GalaxeaA1Config(
+            id="offline",
+            calibration_dir=tmp_path,
+            endpoint=f"unix://{tmp_path / 'missing.sock'}",
+        )
+    )
+
+    expected = {name: float for name in A1_CONTROL_FEATURE_NAMES}
+    assert robot.observation_features == expected
+    assert robot.action_features == expected
+    assert robot.is_connected is False
+
+
+def test_connect_rejects_a_runtime_with_different_features(tmp_path) -> None:
+    endpoint = f"unix://{tmp_path / 'mismatch.sock'}"
+    device = FakeA1RuntimeDevice(
+        manifest_override=RuntimeManifest(
+            identifier="galaxea-a1",
+            observation_features=ACTION_FEATURES[:-1],
+            action_features=ACTION_FEATURES,
+        )
+    )
+    server = A1RuntimeServer(device, endpoint=endpoint, lease_timeout_s=1.0)
+    server.start()
+    robot = GalaxeaA1(GalaxeaA1Config(id="mismatch", endpoint=endpoint))
+    try:
+        with pytest.raises(RuntimeContractError, match="do not match"):
+            robot.connect()
+        assert robot.is_connected is False
+        assert device.command_lease_active is False
+    finally:
+        server.stop()
 
 
 def test_robot_validates_actions_and_disconnects_without_motion(fake_runtime) -> None:

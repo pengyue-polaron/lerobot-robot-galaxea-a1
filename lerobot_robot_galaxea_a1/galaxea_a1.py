@@ -8,7 +8,11 @@ from lerobot.utils.decorators import check_if_already_connected, check_if_not_co
 
 from .config_galaxea_a1 import GalaxeaA1Config
 from .runtime.client import A1RuntimeClient
-from .runtime.contracts import FeatureSpec
+from .runtime.contracts import (
+    A1_CONTROL_FEATURE_NAMES,
+    RuntimeContractError,
+    RuntimeManifest,
+)
 from .runtime.types import SessionMode
 
 
@@ -34,11 +38,11 @@ class GalaxeaA1(Robot):
 
     @property
     def observation_features(self) -> dict[str, type | tuple[int, ...]]:
-        return _lerobot_features(self._device.manifest.observation_features)
+        return _lerobot_features()
 
     @property
     def action_features(self) -> dict[str, type | tuple[int, ...]]:
-        return _lerobot_features(self._device.manifest.action_features)
+        return _lerobot_features()
 
     @property
     def is_connected(self) -> bool:
@@ -47,8 +51,19 @@ class GalaxeaA1(Robot):
     @check_if_already_connected
     def connect(self, calibrate: bool = True) -> None:
         self._device.connect()
-        if calibrate and not self.is_calibrated:
-            self.calibrate()
+        try:
+            _validate_manifest_contract(self._device.manifest)
+            if calibrate and not self.is_calibrated:
+                self.calibrate()
+        except BaseException as connect_error:
+            try:
+                self._device.disconnect()
+            except BaseException as cleanup_error:
+                raise BaseExceptionGroup(
+                    "A1 Runtime connection validation and cleanup both failed",
+                    [connect_error, cleanup_error],
+                ) from None
+            raise
 
     @property
     def is_calibrated(self) -> bool:
@@ -73,5 +88,16 @@ class GalaxeaA1(Robot):
         self._device.disconnect()
 
 
-def _lerobot_features(features: tuple[FeatureSpec, ...]) -> dict[str, type]:
-    return {feature.name: float for feature in features}
+def _lerobot_features() -> dict[str, type]:
+    return {name: float for name in A1_CONTROL_FEATURE_NAMES}
+
+
+def _validate_manifest_contract(manifest: RuntimeManifest) -> None:
+    expected = A1_CONTROL_FEATURE_NAMES
+    observations = tuple(feature.name for feature in manifest.observation_features)
+    actions = tuple(feature.name for feature in manifest.action_features)
+    if observations != expected or actions != expected:
+        raise RuntimeContractError(
+            "A1 Runtime feature names do not match the installed Robot plugin: "
+            f"expected={expected}, observations={observations}, actions={actions}"
+        )

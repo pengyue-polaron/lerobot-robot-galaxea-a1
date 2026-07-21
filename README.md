@@ -43,12 +43,14 @@ package exports follow LeRobot's
 LeRobot CLI entrypoints discover the plugin after installation.
 
 `GalaxeaA1Config` requires an absolute `unix:///` Runtime endpoint. Creating
-the config and Robot does not connect to the service.
+the config and Robot does not connect to the service, and both LeRobot feature
+properties remain available while it is offline.
 
 ## Device contract
 
-The Runtime manifest is the source of truth for control features and limits.
-The control contract is:
+The plugin owns the fixed control feature names below. At connection time it
+requires the Runtime manifest to match them exactly; the Runtime remains the
+source of truth for configured joint limits.
 
 ```text
 joint_1_rad ... joint_6_rad  absolute radians

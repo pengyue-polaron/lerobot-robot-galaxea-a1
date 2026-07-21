@@ -11,6 +11,15 @@ from types import MappingProxyType
 from typing import Protocol
 
 API_VERSION = 1
+A1_CONTROL_FEATURE_NAMES = (
+    "joint_1_rad",
+    "joint_2_rad",
+    "joint_3_rad",
+    "joint_4_rad",
+    "joint_5_rad",
+    "joint_6_rad",
+    "gripper_normalized",
+)
 
 
 class RuntimeContractError(ValueError):
