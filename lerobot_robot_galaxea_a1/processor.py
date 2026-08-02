@@ -23,6 +23,7 @@ DEFAULT_LEADER_JOINT_KEYS = tuple(f"joint{index}.pos" for index in range(6))
 DEFAULT_A1_JOINT_KEYS = tuple(f"joint_{index}_rad" for index in range(1, 7))
 DEFAULT_GRIPPER_INPUT_KEY = "gripper.pos"
 DEFAULT_GRIPPER_OUTPUT_KEY = "gripper_normalized"
+LEADER_DEGREE_PERIOD = 360.0
 
 
 @dataclass(frozen=True)
@@ -34,6 +35,7 @@ class GalaxeaA1TeleopMapping:
     bias_rad: tuple[float, ...]
     lower_limits_rad: tuple[float, ...]
     upper_limits_rad: tuple[float, ...]
+    max_joint_action_step_rad: float
     leader_joint_keys: tuple[str, ...] = DEFAULT_LEADER_JOINT_KEYS
     a1_joint_keys: tuple[str, ...] = DEFAULT_A1_JOINT_KEYS
     gripper_input_key: str = DEFAULT_GRIPPER_INPUT_KEY
@@ -68,6 +70,8 @@ class GalaxeaA1TeleopMapping:
             lo > hi for lo, hi in zip(self.lower_limits_rad, self.upper_limits_rad, strict=True)
         ):
             raise ValueError("teleop mapping contains inverted joint limits")
+        if not math.isfinite(self.max_joint_action_step_rad) or self.max_joint_action_step_rad <= 0:
+            raise ValueError("max_joint_action_step_rad must be finite and positive")
         if not math.isfinite(self.gripper_source_min) or not math.isfinite(self.gripper_source_max):
             raise ValueError("gripper source range must be finite")
         if self.gripper_source_max <= self.gripper_source_min:
@@ -80,6 +84,7 @@ class GalaxeaA1TeleopMapping:
             "bias_rad": list(self.bias_rad),
             "lower_limits_rad": list(self.lower_limits_rad),
             "upper_limits_rad": list(self.upper_limits_rad),
+            "max_joint_action_step_rad": self.max_joint_action_step_rad,
             "leader_joint_keys": list(self.leader_joint_keys),
             "a1_joint_keys": list(self.a1_joint_keys),
             "gripper_input_key": self.gripper_input_key,
@@ -94,11 +99,13 @@ class GalaxeaA1TeleopMapping:
 @ProcessorStepRegistry.register("galaxea_a1_relative_anchor")
 @dataclass
 class GalaxeaA1RelativeAnchorProcessorStep(RobotActionProcessorStep):
-    """Map raw leader degrees onto the A1 pose observed on the first call."""
+    """Map continuous leader motion onto the A1 pose observed on the first call."""
 
     mapping: GalaxeaA1TeleopMapping
-    _leader_start: tuple[float, ...] | None = field(default=None, init=False, repr=False)
+    _leader_previous: tuple[float, ...] | None = field(default=None, init=False, repr=False)
+    _leader_delta_deg: tuple[float, ...] | None = field(default=None, init=False, repr=False)
     _a1_start: tuple[float, ...] | None = field(default=None, init=False, repr=False)
+    _previous_target: tuple[float, ...] | None = field(default=None, init=False, repr=False)
 
     def action(self, action: RobotAction) -> RobotAction:
         observation = self.transition.get(TransitionKey.OBSERVATION)
@@ -121,16 +128,29 @@ class GalaxeaA1RelativeAnchorProcessorStep(RobotActionProcessorStep):
         a1_now = tuple(float(observation[key]) for key in self.mapping.a1_joint_keys)
         if not all(math.isfinite(value) for value in (*leader_now, *a1_now)):
             raise ValueError("leader action and A1 observation must be finite")
-        if self._leader_start is None:
-            self._leader_start = leader_now
+        if self._leader_previous is None:
+            self._leader_delta_deg = (0.0,) * len(leader_now)
             self._a1_start = a1_now
+        else:
+            assert self._leader_delta_deg is not None
+            self._leader_delta_deg = tuple(
+                accumulated + math.remainder(current - previous, LEADER_DEGREE_PERIOD)
+                for accumulated, current, previous in zip(
+                    self._leader_delta_deg,
+                    leader_now,
+                    self._leader_previous,
+                    strict=True,
+                )
+            )
+        self._leader_previous = leader_now
+        assert self._leader_delta_deg is not None
         assert self._a1_start is not None
 
         target = tuple(
             self._a1_start[index]
             + self.mapping.sign[index]
             * self.mapping.scale[index]
-            * math.radians(leader_now[index] - self._leader_start[index])
+            * math.radians(self._leader_delta_deg[index])
             + self.mapping.bias_rad[index]
             for index in range(len(self.mapping.a1_joint_keys))
         )
@@ -141,6 +161,22 @@ class GalaxeaA1RelativeAnchorProcessorStep(RobotActionProcessorStep):
             )
             for index, value in enumerate(target)
         )
+        if self._previous_target is not None:
+            for name, previous, current in zip(
+                self.mapping.a1_joint_keys,
+                self._previous_target,
+                target,
+                strict=True,
+            ):
+                step = current - previous
+                if abs(step) > self.mapping.max_joint_action_step_rad:
+                    raise ValueError(
+                        f"live joint action discontinuity for {name}: "
+                        f"{previous:.6f}->{current:.6f} rad "
+                        f"(step={step:+.6f}, "
+                        f"limit={self.mapping.max_joint_action_step_rad:.6f})"
+                    )
+        self._previous_target = target
         gripper = _normalize_gripper(float(action[self.mapping.gripper_input_key]), self.mapping)
         return {
             **dict(zip(self.mapping.a1_joint_keys, target, strict=True)),
@@ -148,8 +184,10 @@ class GalaxeaA1RelativeAnchorProcessorStep(RobotActionProcessorStep):
         }
 
     def reset(self) -> None:
-        self._leader_start = None
+        self._leader_previous = None
+        self._leader_delta_deg = None
         self._a1_start = None
+        self._previous_target = None
 
     def get_config(self) -> dict[str, Any]:
         return {"mapping": self.mapping.to_dict()}

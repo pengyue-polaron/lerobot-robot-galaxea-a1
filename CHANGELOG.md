@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Unwrap periodic SO-Leader degree feedback before relative A1 mapping and reject
+  unsafe live per-frame joint target discontinuities before Runtime submission.
+
 ## 0.3.0
 
 - Make the local Runtime transport explicitly Galaxea A1-specific.

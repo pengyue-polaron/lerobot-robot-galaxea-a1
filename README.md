@@ -81,8 +81,9 @@ them through the identity processors used by the generic LeRobot 0.6
 
 Use `make_galaxea_a1_processors()` with LeRobot's programmatic APIs, or use the
 tracked A1 Runtime workflow. The supplied processor anchors leader deltas to
-the A1 startup pose and applies explicit degree conversion, sign, scale, bias,
-joint limits, and gripper normalization.
+the A1 startup pose, unwraps the leader's periodic degree feedback across its
+encoder boundary, and applies explicit degree conversion, sign, scale, bias,
+joint limits, live action-step rejection, and gripper normalization.
 
 ## Recording boundary
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import os
 import stat
 import time
@@ -344,6 +345,7 @@ def test_relative_anchor_processor_preserves_verified_a1_mapping() -> None:
         bias_rad=(0.0,) * 6,
         lower_limits_rad=(-3.0,) * 6,
         upper_limits_rad=(3.0,) * 6,
+        max_joint_action_step_rad=0.35,
     )
     teleop_processor, _, _ = make_galaxea_a1_processors(mapping)
     observation = {
@@ -359,3 +361,53 @@ def test_relative_anchor_processor_preserves_verified_a1_mapping() -> None:
     assert mapped["joint_1_rad"] == pytest.approx(-0.1745329)
     assert mapped["joint_2_rad"] == pytest.approx(0.1 + 0.1745329)
     assert mapped["gripper_normalized"] == pytest.approx(0.5)
+
+
+def test_relative_anchor_processor_unwraps_leader_degree_boundary() -> None:
+    mapping = GalaxeaA1TeleopMapping(
+        sign=(1.0,) * 6,
+        scale=(1.0,) * 6,
+        bias_rad=(0.0,) * 6,
+        lower_limits_rad=(-10.0,) * 6,
+        upper_limits_rad=(10.0,) * 6,
+        max_joint_action_step_rad=0.35,
+    )
+    teleop_processor, _, _ = make_galaxea_a1_processors(mapping)
+    observation = {
+        **{name: 0.0 for name in JOINT_KEYS},
+        "gripper_normalized": 0.0,
+    }
+
+    start = {**{f"joint{i}.pos": 179.0 for i in range(6)}, "gripper.pos": 0.0}
+    crossed = {**{f"joint{i}.pos": -179.0 for i in range(6)}, "gripper.pos": 0.0}
+    returned = {**{f"joint{i}.pos": 179.0 for i in range(6)}, "gripper.pos": 0.0}
+
+    assert teleop_processor((start, observation)) == observation
+    assert tuple(
+        teleop_processor((crossed, observation))[name] for name in JOINT_KEYS
+    ) == pytest.approx((math.radians(2.0),) * 6)
+    assert tuple(
+        teleop_processor((returned, observation))[name] for name in JOINT_KEYS
+    ) == pytest.approx((0.0,) * 6)
+
+
+def test_relative_anchor_processor_rejects_a_live_joint_action_jump() -> None:
+    mapping = GalaxeaA1TeleopMapping(
+        sign=(1.0,) * 6,
+        scale=(1.0,) * 6,
+        bias_rad=(0.0,) * 6,
+        lower_limits_rad=(-10.0,) * 6,
+        upper_limits_rad=(10.0,) * 6,
+        max_joint_action_step_rad=0.35,
+    )
+    teleop_processor, _, _ = make_galaxea_a1_processors(mapping)
+    observation = {
+        **{name: 0.0 for name in JOINT_KEYS},
+        "gripper_normalized": 0.0,
+    }
+    start = {**{f"joint{i}.pos": 0.0 for i in range(6)}, "gripper.pos": 0.0}
+    jumped = {**{f"joint{i}.pos": 30.0 for i in range(6)}, "gripper.pos": 0.0}
+
+    teleop_processor((start, observation))
+    with pytest.raises(ValueError, match="live joint action discontinuity for joint_1_rad"):
+        teleop_processor((jumped, observation))
