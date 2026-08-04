@@ -5,9 +5,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from galaxea_a1_protocol.endpoint import unix_socket_path
 from lerobot.robots.config import RobotConfig
-
-from .runtime.endpoint import unix_socket_path
 
 
 @RobotConfig.register_subclass("galaxea_a1")

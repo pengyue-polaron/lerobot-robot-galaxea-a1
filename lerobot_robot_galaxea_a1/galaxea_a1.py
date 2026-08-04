@@ -2,18 +2,22 @@
 
 from __future__ import annotations
 
-from lerobot.robots.robot import Robot
-from lerobot.types import RobotAction, RobotObservation
-from lerobot.utils.decorators import check_if_already_connected, check_if_not_connected
-
-from .config_galaxea_a1 import GalaxeaA1Config
-from .runtime.client import A1RuntimeClient
-from .runtime.contracts import (
+from galaxea_a1_protocol.client import A1RuntimeClient
+from galaxea_a1_protocol.contracts import (
     A1_CONTROL_FEATURE_NAMES,
     RuntimeContractError,
     RuntimeManifest,
 )
-from .runtime.types import SessionMode
+from galaxea_a1_protocol.types import SessionMode
+from lerobot.robots.robot import Robot
+from lerobot.utils.decorators import check_if_already_connected, check_if_not_connected
+
+try:  # LeRobot 0.6.0 source layout
+    from lerobot.types import RobotAction, RobotObservation
+except ModuleNotFoundError:  # LeRobot 0.6.1 wheel layout
+    from lerobot.lerobot_types import RobotAction, RobotObservation
+
+from .config_galaxea_a1 import GalaxeaA1Config
 
 
 class GalaxeaA1(Robot):
@@ -58,7 +62,7 @@ class GalaxeaA1(Robot):
         except BaseException as connect_error:
             try:
                 self._device.disconnect()
-            except BaseException as cleanup_error:
+            except BaseException as cleanup_error:  # noqa: BLE001
                 raise BaseExceptionGroup(
                     "A1 Runtime connection validation and cleanup both failed",
                     [connect_error, cleanup_error],

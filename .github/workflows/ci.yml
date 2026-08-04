@@ -16,9 +16,10 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install --upgrade pip
-      - run: python -m pip install -e . pytest ruff build
+      - run: python -m pip install -e . pytest ruff build twine
       - run: python -m pytest
       - run: ruff check .
       - run: ruff format --check .
       - run: python -m build
+      - run: twine check dist/*
       - run: python -c "from lerobot.robots.config import RobotConfig; import lerobot_robot_galaxea_a1; assert 'galaxea_a1' in RobotConfig.get_known_choices()"

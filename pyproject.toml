@@ -1,6 +1,6 @@
 [project]
 name = "lerobot_robot_galaxea_a1"
-version = "0.3.0"
+version = "0.4.0"
 description = "LeRobot Robot plugin for the Galaxea A1 runtime"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
@@ -16,9 +16,8 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "grpcio>=1.82.0,<2.0.0",
+    "galaxea-a1-runtime-protocol>=0.1.0,<0.2",
     "lerobot>=0.6.0,<0.7",
-    "protobuf>=7.35.0,<8.0.0",
 ]
 
 [project.urls]
@@ -35,7 +34,7 @@ where = ["."]
 include = ["lerobot_robot_galaxea_a1*"]
 
 [tool.setuptools.package-data]
-lerobot_robot_galaxea_a1 = ["py.typed", "runtime/v1/*.proto"]
+lerobot_robot_galaxea_a1 = ["py.typed"]
 
 [dependency-groups]
 dev = [
@@ -50,4 +49,3 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-extend-exclude = ["lerobot_robot_galaxea_a1/runtime/v1/*_pb2*.py"]

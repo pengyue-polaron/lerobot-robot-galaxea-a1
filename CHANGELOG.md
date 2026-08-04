@@ -1,9 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
-- Unwrap periodic SO-Leader degree feedback before relative A1 mapping and reject
-  unsafe live per-frame joint target discontinuities before Runtime submission.
+- Depend on the lightweight `galaxea-a1-runtime-protocol` distribution for the
+  versioned wire contract and thin client.
+- Move the gRPC server, leases, watchdog, and socket security into Galaxea A1
+  Runtime, where ROS and physical safety are owned.
+- Move SO-Leader-to-A1 pairing processors into the Runtime composition root;
+  this package now contains only the LeRobot Robot adapter.
 
 ## 0.3.0
 
